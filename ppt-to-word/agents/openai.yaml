@@ -1,0 +1,4 @@
+interface:
+  display_name: "PPT 转 Word"
+  short_description: "将课件整理成可编辑的 A4 打印稿，支持样稿、分包协作和统一验收"
+  default_prompt: "请用 $ppt-to-word 把我指定的课件整理为忠于原文的可编辑 Word。"

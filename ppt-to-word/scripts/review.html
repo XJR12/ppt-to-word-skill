@@ -1,0 +1,45 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>课件插图复核</title>
+<style>
+body{font:15px/1.6 "Microsoft YaHei",sans-serif;color:#192931;background:#f4f5f4;margin:0}
+header{position:sticky;top:0;background:white;padding:14px 4%;border-bottom:1px solid #ccd5d4}
+b{font-size:20px}small{margin-left:12px;color:#496460}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(390px,100%),1fr));gap:16px;padding:18px 4%}
+article{background:white;padding:16px;border:1px solid #e0e4e4;border-radius:9px}
+img{width:100%;height:225px;object-fit:contain}a{color:#14665e;margin-right:15px}
+button,select,input{font:inherit;padding:5px 10px;margin:5px 4px 0 0;border-radius:5px;border:1px solid #b3c6c2;background:white;cursor:pointer}
+button.active{background:#14544b;color:white}p{color:#a54022;min-height:22px;margin:5px 0}input{width:105px}
+</style>
+<header><b>课件插图复核</b><small id="stats"></small><br>
+<select id="filter"><option value="open">待处理</option><option value="all">全部插图</option><option value="flag">有疑点</option><option value="changed">有决定</option></select>
+<input id="query" placeholder="页码或编号"><small>点击图片看原图。选择即时保存在本机，重新组装后生效。待重画暂留原图。</small></header>
+<section id="grid"></section>
+<script>
+const $=s=>document.querySelector(s), labels={keep:'保留',delete:'删除',pending:'待重画',replace:'替换',reset:'撤销'}
+let rows=[]
+async function load(){rows=await (await fetch('/list')).json();draw()}
+const openItem=x=>x.decision.action==='pending'||(x.flag&&!x.decision.action)
+function draw(){
+ const mode=$('#filter').value, q=$('#query').value.trim(), items=rows.filter(x=>(mode==='all'||mode==='open'&&openItem(x)||mode==='flag'&&x.flag||mode==='changed'&&x.decision.action)&&x.key.includes(q))
+ $('#stats').textContent='共 '+rows.length+' 张　待处理 '+rows.filter(openItem).length+' 张　当前 '+items.length+' 张'
+ const grid=$('#grid');grid.replaceChildren()
+ for(const x of items){
+ const a=document.createElement('article'),k=x.key,action=x.decision.action
+ function el(tag,text){const t=document.createElement(tag);t.textContent=text;a.append(t);return t}
+ function link(text,path){const t=el('a',text);t.href='/'+path+'/'+k;t.target='_blank';return t}
+ el('strong','第 '+x.page+' 页　'+x.pic.id+'　'+x.pic.width+' cm　')
+ link('原页','page');link('原图','img')
+ const view=link('',action==='replace'?'new':'img'),im=new Image();im.loading='lazy';im.src='/'+(action==='replace'?'new':'thumb')+'/'+k;view.append(im)
+ el('p',x.flag||'')
+ async function set(op,file){
+ const res=await fetch('/'+op+'/'+k,{method:'POST',headers:{'X-Auth':'ACCESS_TOKEN'},body:file})
+ if(!res.ok)alert(await res.json());else await load()
+ }
+ for(const op of Object.keys(labels)){
+ const btn=el('button',labels[op]);if(action===op)btn.className='active'
+ btn.onclick=()=>{if(op==='replace'){const f=document.createElement('input');f.type='file';f.accept='image/png,image/jpeg,image/webp';f.onchange=()=>f.files[0]&&set(op,f.files[0]);f.click()}else set(op)}
+ }
+ grid.append(a)
+ }
+ if(!items.length)grid.textContent='当前没有匹配的图片。可切换到全部插图。'
+}
+$('#filter').onchange=draw;$('#query').oninput=draw;load()
+</script></html>
